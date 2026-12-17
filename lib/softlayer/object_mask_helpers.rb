@@ -34,7 +34,18 @@ class Hash
   private
 
   def __valid_root_property_key?(key_string)
-    return key_string == "mask" || (0 == (key_string =~ /\Amask\([a-z][a-z0-9_]*\)\z/i))
+    return true if key_string == "mask" || (0 == (key_string =~ /\Amask\([a-z][a-z0-9_]*\)\z/i))
+
+    # The parser accepts 'filterMask' as a root only with that exact spelling
+    # (root names are case sensitive) and requires every underscore-delimited
+    # segment of a property type to begin with a letter. The type pattern
+    # below is the one from ObjectMaskToken#valid_property_type?
+    return false unless key_string.kind_of?(String)
+    return true if key_string == "filterMask"
+
+    # Only the type is case-insensitive, hence the inline flag; a trailing
+    # /i would make the root name itself case-insensitive as well.
+    0 == (key_string =~ /\AfilterMask\((?i:[a-z][a-z0-9]*(_[a-z][a-z0-9]*)*)\)\z/)
   end
 
   def __sl_object_mask_properties_for_keys

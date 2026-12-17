@@ -98,4 +98,58 @@ describe Hash, "#to_sl_object_mask" do
 
       expect(["[mask[ipAddress],mask(duck_type)[webbed.feet]]", "mask(duck_type)[webbed.feet],[mask[ipAddress]]"].find(object_mask)).to_not be_nil
   end
+
+  it "accepts the filterMask root" do
+    expect({"filterMask" => "foobar"}.to_sl_object_mask).to eql("filterMask.foobar")
+    expect({"filterMask" => ["one", "two", "three"]}.to_sl_object_mask).to eql("filterMask[one,two,three]")
+    expect({"filterMask(some_type)" => {"sub" => "resub"}}.to_sl_object_mask).to eql("filterMask(some_type)[sub.resub]")
+    expect({"filterMask(Some_Type2)" => "foobar"}.to_sl_object_mask).to eql("filterMask(Some_Type2).foobar")
+  end
+
+  it "converts masks that mix mask and filterMask roots" do
+    object_mask = { "mask" => { "ipAddress" => {}},
+      "filterMask(duck_type)" => {"webbed" => "feet"}}.to_sl_object_mask
+
+      expect(object_mask).to eql("[mask[ipAddress],filterMask(duck_type)[webbed.feet]]")
+  end
+
+  it "rejects filterMask roots the parser would reject" do
+    ["FILTERMASK", "filtermask", "FilterMask", "filter_mask", "filterMask2",
+      "FILTERMASK(some_type)", "filterMask(some_type_)", "filterMask(_some_type)",
+      "filterMask(3some_type)", "filterMask(some__type)", "filterMask()",
+      "filterMask(some_type", "filterMask(some_type)extra", "filterMask (some_type)"].each do |key|
+        expect { {key => "foobar"}.to_sl_object_mask }.to raise_error(RuntimeError)
+    end
+  end
+
+  it "accepts only filterMask roots the parser accepts" do
+    parser = SoftLayer::ObjectMaskParser.new
+
+    ["filterMask", "filterMask(some_type)", "filterMask(Some_Type2)", "filterMask(a_b_c_d)",
+      "FILTERMASK", "filtermask", "filterMask(some_type_)", "filterMask(_some_type)",
+      "filterMask(3some_type)", "filterMask(some__type)", "filterMask()"].each do |key|
+        parser_accepts = begin
+          parser.parse("#{key}.foobar")
+          true
+        rescue SoftLayer::ObjectMaskParserError
+          false
+        end
+
+        helper_accepts = begin
+          {key => "foobar"}.to_sl_object_mask
+          true
+        rescue RuntimeError
+          false
+        end
+
+        expect(helper_accepts).to eq(parser_accepts), "expected root key #{key.inspect} to be #{parser_accepts ? 'accepted' : 'rejected'}"
+    end
+  end
+
+  it "still accepts the legacy mask roots" do
+    expect({"mask" => "foobar"}.to_sl_object_mask).to eql("mask.foobar")
+    expect({"mask(some_type)" => "foobar"}.to_sl_object_mask).to eql("mask(some_type).foobar")
+    expect({"MASK(some_type)" => "foobar"}.to_sl_object_mask).to eql("MASK(some_type).foobar")
+    expect({"mask(some_type_)" => "foobar"}.to_sl_object_mask).to eql("mask(some_type_).foobar")
+  end
 end
