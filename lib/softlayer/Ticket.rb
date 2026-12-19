@@ -83,7 +83,7 @@ module SoftLayer
           'serviceProviderResourceId', 	# This is the ticket ID usually seen in the portal
           'title',
           'subject',
-          'priority',                     # This comes in from the server as an integer
+          'priority',
           {'assignedUser' => ['username', 'firstName', 'lastName'] },
           'status.id',
           'createDate',
@@ -129,7 +129,6 @@ module SoftLayer
       raise "#{__method__} requires a client but none was given and Client::default_client is not set" if !softlayer_client
 
       ticket_service = softlayer_client[:Ticket].object_with_id(ticket_id)
-      # default_object_mask is already an object mask string
       ticket_service = ticket_service.object_mask(default_object_mask)
       ticket_service = ticket_service.object_mask(options[:object_mask]) if options[:object_mask]
 
@@ -177,9 +176,10 @@ module SoftLayer
         'title' => title
       }
 
-      # Only send the priority when the caller asked for one, otherwise
-      # let the server apply its default.
-      new_ticket['priority'] = options[:priority] if options.has_key?(:priority) && !options[:priority].nil?
+      # Only send the priority when the caller asked for one
+      if options.has_key?(:priority) && !options[:priority].nil?
+        new_ticket['priority'] = options[:priority]
+      end
 
       ticket_data = softlayer_client[:Ticket].createStandardTicket(new_ticket, body)
       return new(softlayer_client, ticket_data)
