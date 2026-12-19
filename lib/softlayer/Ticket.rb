@@ -66,7 +66,7 @@ module SoftLayer
       if(object_mask)
         my_service = service.object_mask(object_mask)
       else
-        my_service = service.object_mask(self.class.default_object_mask.to_sl_object_mask)
+        my_service = service.object_mask(self.class.default_object_mask)
       end
 
       my_service.getObject()
@@ -83,6 +83,7 @@ module SoftLayer
           'serviceProviderResourceId', 	# This is the ticket ID usually seen in the portal
           'title',
           'subject',
+          'priority',                     # This comes in from the server as an integer
           {'assignedUser' => ['username', 'firstName', 'lastName'] },
           'status.id',
           'createDate',
@@ -128,7 +129,8 @@ module SoftLayer
       raise "#{__method__} requires a client but none was given and Client::default_client is not set" if !softlayer_client
 
       ticket_service = softlayer_client[:Ticket].object_with_id(ticket_id)
-      ticket_service = ticket_service.object_mask(default_object_mask.to_sl_object_mask)
+      # default_object_mask is already an object mask string
+      ticket_service = ticket_service.object_mask(default_object_mask)
       ticket_service = ticket_service.object_mask(options[:object_mask]) if options[:object_mask]
 
       ticket_data    = ticket_service.getObject()
@@ -152,6 +154,8 @@ module SoftLayer
     # * <b>+:body+</b> (String) - The content of the ticket
     # * <b>+:subject_id+</b> (Int) - The id of a subject to use for the ticket.  A list of ticket subjects can be returned by SoftLayer::Ticket.ticket_subjects
     # * <b>+:assigned_user_id+</b> (Int) - The id of a user to whom the ticket should be assigned
+    # * <b>+:priority+</b> (Int) - The priority (severity) of the ticket, from 0 (highest) to 4 (lowest).
+    #                              If not provided the server assigns the default priority.
     def self.create_standard_ticket(options = {})
       softlayer_client = options[:client] || SoftLayer::Client.default_client
       raise "#{__method__} requires a client but none was given and Client::default_client is not set" if !softlayer_client
@@ -172,6 +176,10 @@ module SoftLayer
         'assignedUserId' => assigned_user_id,
         'title' => title
       }
+
+      # Only send the priority when the caller asked for one, otherwise
+      # let the server apply its default.
+      new_ticket['priority'] = options[:priority] if options.has_key?(:priority) && !options[:priority].nil?
 
       ticket_data = softlayer_client[:Ticket].createStandardTicket(new_ticket, body)
       return new(softlayer_client, ticket_data)
